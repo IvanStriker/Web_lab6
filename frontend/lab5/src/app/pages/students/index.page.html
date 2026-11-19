@@ -1,0 +1,76 @@
+<h1>Список студентов</h1>
+
+<app-list-toolbar
+  placeholder="Поиск по ФИО или группе..."
+  [search]="list.query().search"
+  [filterCount]="list.filterCount()"
+  [filtersOpen]="showFilters()"
+  [size]="list.query().size"
+  (searchChange)="list.search($event)"
+  (toggleFilters)="showFilters.set(!showFilters())"
+  (sizeChange)="list.changeSize($event)"
+>
+  <button type="button" class="btn btn-del" (click)="showExtra.set(!showExtra())">
+    {{ showExtra() ? 'Скрыть подробности' : 'Подробная информация' }}
+  </button>
+  @if (store.isAdmin()) {
+    <a routerLink="/students/new" class="btn btn-save">Добавить студента</a>
+  }
+</app-list-toolbar>
+
+@if (showFilters()) {
+  <app-filter-panel [fields]="filterFields" [filters]="list.query().filters" (apply)="list.applyFilters($event)" />
+}
+
+@if (list.state().error; as error) {
+  <div class="panel error-box">
+    <p>{{ error.message }}</p>
+    @for (detail of error.details | keyvalue; track detail.key) {
+      <p class="muted">{{ detail.key }}: {{ detail.value }}</p>
+    }
+    <div class="actions">
+      <button type="button" class="btn" (click)="list.reload()">Повторить</button>
+      @if (error.status === 400) {
+        <button type="button" class="btn btn-del" (click)="list.resetAll()">Сбросить параметры</button>
+      }
+    </div>
+  </div>
+}
+
+@if (list.state().data; as page) {
+  <p class="summary">Найдено: {{ page.totalItems }}</p>
+  <app-data-table
+    [columns]="columns()"
+    [rows]="page.items"
+    [sort]="list.query().sort"
+    [loading]="list.state().loading"
+    [actions]="actions"
+    emptyText="Студенты не найдены"
+    (sortChange)="list.sortBy($event)"
+  />
+  <app-pagination
+    [page]="page.page"
+    [totalPages]="page.totalPages"
+    [disabled]="list.state().loading"
+    (pageChange)="list.changePage($event)"
+  />
+}
+
+@if (list.state().loading) {
+  <app-loader />
+}
+
+<ng-template #actions let-row>
+  <a
+    [routerLink]="['/students', asStudent(row).id]"
+    class="btn info"
+    title="Подробнее"
+    (mouseenter)="prefetch(asStudent(row))"
+    (focus)="prefetch(asStudent(row))"
+    >i</a
+  >
+  @if (store.isAdmin()) {
+    <a [routerLink]="['/students', asStudent(row).id, 'edit']" class="btn btn-edit">Редактировать</a>
+    <app-confirm-button [busy]="deleteAction.busy()" (confirmed)="deleteAction.run(asStudent(row))" />
+  }
+</ng-template>

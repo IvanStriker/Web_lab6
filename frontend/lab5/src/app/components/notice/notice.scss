@@ -1,0 +1,27 @@
+.list {
+  position: fixed;
+  top: 8vh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 90vw;
+}
+
+.notice {
+  padding: 0.625rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--color-save);
+  border: 1px solid var(--color-save-dark);
+  color: #fff;
+  white-space: pre-line;
+  cursor: pointer;
+  box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.4);
+}
+
+.notice.error {
+  background: var(--color-danger);
+  border-color: var(--color-danger-dark);
+}

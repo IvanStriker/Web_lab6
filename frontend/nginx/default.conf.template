@@ -1,0 +1,14 @@
+server {
+    listen 80;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+
+    location ~ ^/(api/|openapi|swagger\.html) {
+        proxy_pass ${BACKEND_URL};
+    }
+
+    location / {
+        proxy_pass ${FRONTEND_URL};
+    }
+}
