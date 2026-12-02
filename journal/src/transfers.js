@@ -47,13 +47,24 @@ function transfers({ java, relaySecret, sendProgress }) {
 
     async function importCsv(req, users, allowEditing, authorization, maxBytes, report) {
         let bytes = 0;
+        const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+        function decode(chunk, stream) {
+            try {
+                return decoder.decode(chunk, { stream });
+            } catch {
+                throw new HttpError(422, 'CSV должен быть в корректной кодировке UTF-8');
+            }
+        }
+
         async function* upload() {
             for await (const chunk of req.iterator({ destroyOnReturn: false })) {
                 bytes += chunk.length;
                 if (bytes > maxBytes) throw new HttpError(413, 'Превышен допустимый размер CSV');
                 report(bytes, Number(req.headers['content-length']));
-                yield chunk;
+                yield decode(chunk, true);
             }
+            yield decode(undefined, false);
         }
         const columns = users ? userColumns : studentColumns;
         const maxRows = users ? 100 : 20000;
@@ -160,7 +171,7 @@ function transfers({ java, relaySecret, sendProgress }) {
             return true;
         }
         if (path !== '/transfers/imports' || req.method !== 'POST') return false;
-        if (entity === 'users' && !auth.admin) throw new HttpError(403, 'Требуется роль ADMIN');
+        if (!auth.admin) throw new HttpError(403, 'Требуется роль ADMIN');
         if (importingOwners.size >= activeImportLimit || importingOwners.has(auth.owner)) {
             throw new HttpError(429, 'Дождитесь завершения текущего задания');
         }

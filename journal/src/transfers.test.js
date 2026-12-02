@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { createServer } = require('node:http');
+const { createServer, request } = require('node:http');
 const { once } = require('node:events');
 const { test } = require('node:test');
 const { transfers } = require('./transfers');
@@ -14,7 +14,8 @@ test('CSV import sends one create batch and rejects duplicates before calling Ja
         relaySecret: 'test-only',
     });
     const server = createServer((req, res) => {
-        route(req, res, new URL(req.url, 'http://localhost').pathname, { owner: 1, authorization: 'Bearer test' }).catch(error => {
+        const auth = { owner: 1, admin: req.headers['x-test-role'] !== 'USER', authorization: 'Bearer test' };
+        route(req, res, new URL(req.url, 'http://localhost').pathname, auth).catch(error => {
             res.writeHead(error.status ?? 500).end();
         });
     }).listen(0, '127.0.0.1');
@@ -27,6 +28,18 @@ test('CSV import sends one create batch and rejects duplicates before calling Ja
         return response;
     }
     try {
+        const forbidden = await fetch(endpoint, { method: 'POST', headers: { 'X-Test-Role': 'USER' }, body: header + first });
+        assert.equal(forbidden.status, 403);
+        const invalid = await fetch(endpoint, {
+            method: 'POST',
+            body: Buffer.concat([Buffer.from(header + '1,Анна,P3223,,,,,abc'), Buffer.from([0xff]), Buffer.from(',\r\n')]),
+        });
+        assert.equal(invalid.status, 422);
+        const truncated = await fetch(endpoint, {
+            method: 'POST',
+            body: Buffer.concat([Buffer.from(header + '1,Анна,P3223,,,,,abc'), Buffer.from([0xd0])]),
+        });
+        assert.equal(truncated.status, 422);
         const duplicate = await upload(first + first);
         assert.equal(duplicate.status, 409);
         assert.equal(calls.length, 0);
@@ -46,6 +59,17 @@ test('CSV import sends one create batch and rejects duplicates before calling Ja
         assert.equal(edited.status, 200);
         assert.equal(calls[1].path, '/journal-support/csv?allowEditing=true');
         assert.equal(JSON.parse(calls[1].options.body)[0].revision, 'deadbeef-0000-4000-8000-0123456789ab');
+
+        const encoded = Buffer.from(header + first);
+        const boundary = encoded.indexOf(Buffer.from('Анна')) + 1;
+        const split = request(endpoint, { method: 'POST' });
+        const response = once(split, 'response');
+        split.write(encoded.subarray(0, boundary));
+        split.end(encoded.subarray(boundary));
+        const [completedSplit] = await response;
+        assert.equal(completedSplit.statusCode, 200);
+        completedSplit.resume();
+        assert.equal(JSON.parse(calls[2].options.body)[0].student.name, 'Анна');
 
     } finally {
         server.close();

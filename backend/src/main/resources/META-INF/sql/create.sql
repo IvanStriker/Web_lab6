@@ -35,6 +35,12 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
     expires_at TIMESTAMP NOT NULL
 );
 
+ALTER TABLE students
+    ADD COLUMN IF NOT EXISTS revision VARCHAR(36) NOT NULL DEFAULT gen_random_uuid()::text;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS notifications_enabled BOOLEAN NOT NULL DEFAULT true;
+
 CREATE TABLE IF NOT EXISTS audit_events (
     sequence BIGSERIAL PRIMARY KEY,
     event_id VARCHAR(36) NOT NULL UNIQUE,

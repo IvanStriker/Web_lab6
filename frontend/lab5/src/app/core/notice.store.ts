@@ -1,4 +1,4 @@
-import { effect, inject, Injectable, signal } from '@angular/core';
+import { effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { AuthStore } from './auth.store';
 import { injectIsBrowser, ServerContext } from './server-context';
 import { FlashMessage, flashCookie } from './session';
@@ -20,7 +20,9 @@ export class NoticeStore {
   constructor() {
     if (this.isBrowser) {
       effect(() => {
-        if (this.auth.user()?.notificationsEnabled === false) this.clear();
+        if (this.auth.user()?.notificationsEnabled === false) {
+          untracked(() => this.clearLiveEvents());
+        }
       });
     }
   }
@@ -55,7 +57,7 @@ export class NoticeStore {
   }
 
   private add(text: string, error: boolean): void {
-    if (this.auth.user()?.notificationsEnabled === false) return;
+    if (!error && this.auth.user()?.notificationsEnabled === false) return;
     this.pending.push({ text, error });
     if (this.isBrowser) {
       this.showNext();
@@ -64,8 +66,17 @@ export class NoticeStore {
     }
   }
 
+  private clearLiveEvents(): void {
+    for (let index = this.pending.length - 1; index >= 0; index--) {
+      if (!this.pending[index].error) this.pending.splice(index, 1);
+    }
+    const current = this.current();
+    if (current && !current.error) this.remove(current.id);
+  }
+
   private showNext(): void {
-    if (this.timer !== undefined || this.current() || this.auth.user()?.notificationsEnabled === false) return;
+    if (this.timer !== undefined || this.current()) return;
+    if (this.auth.user()?.notificationsEnabled === false) this.clearLiveEvents();
     const message = this.pending.shift();
     if (!message) return;
     const id = this.nextId++;

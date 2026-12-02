@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, finalize, map, Observable, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
+import { catchError, EMPTY, filter, finalize, map, Observable, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { ApiCache } from './api-cache';
 import { AuthApi } from './auth.api';
 import { AuthStore } from './auth.store';
@@ -15,7 +15,7 @@ export class AuthService {
   private readonly notices = inject(NoticeStore);
   private readonly router = inject(Router);
   private readonly cache = inject(ApiCache);
-  private refreshing$: Observable<string> | null = null;
+  private refreshing: { token: string; response: Observable<string> } | null = null;
 
   login(username: string, password: string): Observable<User> {
     return this.api.login(username, password).pipe(
@@ -78,15 +78,21 @@ export class AuthService {
     if (!refreshToken) {
       return throwError(() => new Error('Нет refresh-токена'));
     }
-    if (!this.refreshing$) {
-      this.refreshing$ = this.api.refresh(refreshToken).pipe(
+    if (this.refreshing?.token !== refreshToken) {
+      const current = () => this.store.refreshToken() === refreshToken;
+      const response = this.api.refresh(refreshToken).pipe(
+        catchError((error) => current() ? throwError(() => error) : EMPTY),
+        filter(current),
         tap((tokens) => this.store.setTokens(tokens)),
         map((tokens) => tokens.accessToken),
-        finalize(() => (this.refreshing$ = null)),
+        finalize(() => {
+          if (this.refreshing?.response === response) this.refreshing = null;
+        }),
         shareReplay(1),
       );
+      this.refreshing = { token: refreshToken, response };
     }
-    return this.refreshing$;
+    return this.refreshing.response;
   }
 
   logout(): Observable<unknown> {

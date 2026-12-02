@@ -3,6 +3,7 @@ package lab3;
 import jakarta.json.Json;
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbBuilder;
+import lab3.dto.StudentImportRow;
 import lab3.dto.StudentRequest;
 import lab3.dto.StudentResponse;
 import lab3.model.Student;
@@ -19,13 +20,17 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -106,6 +111,22 @@ class StudentServiceTest {
         ApiException error = assertThrows(ApiException.class, () -> service.patch(412345, changes, "admin"));
 
         assertEquals(422, error.getStatus());
+    }
+
+    @Test
+    void deletedVersionedStudentRejectsWholeImportBeforeWriteOrAudit() {
+        var old = new StudentImportRow(request(412345, LocalDate.now().minusDays(1)),
+                "deadbeef-0000-4000-8000-0123456789ab");
+        var fresh = new StudentImportRow(request(412346, null), null);
+        when(repository.lockBatch(Set.of(412345, 412346))).thenReturn(List.of());
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.importStudents(List.of(old, fresh), true, "admin"));
+
+        assertEquals(409, error.getStatus());
+        verify(repository).lockBatch(Set.of(412345, 412346));
+        verifyNoMoreInteractions(repository);
+        verifyNoInteractions(audit);
     }
 
     private static StudentRequest request(int id, LocalDate moveinDate) {

@@ -43,7 +43,7 @@ public class StudentRepository {
     private static final String IMPORT_ROWS = """
             WITH incoming AS (
                 SELECT row.id, row.name, row."group" AS group_name, row.dormitory, row.room,
-                       row."moveinDate" AS movein_date, row.country, row.notes, batch.revision
+                       row."moveinDate" AS movein_date, row.country, row.notes, NULLIF(batch.revision, '') AS revision
                 FROM jsonb_to_recordset(CAST(? AS jsonb)) AS batch(student JSONB, revision TEXT)
                 CROSS JOIN LATERAL jsonb_to_record(batch.student) AS row(
                     id INTEGER, name TEXT, "group" TEXT, dormitory INTEGER, room INTEGER,

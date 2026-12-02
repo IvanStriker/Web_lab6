@@ -1,6 +1,6 @@
 import { HttpContext, HttpContextToken, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { finalize, of, tap } from 'rxjs';
+import { of, tap } from 'rxjs';
 import { injectIsBrowser } from './server-context';
 
 export interface CacheOptions {
@@ -31,6 +31,7 @@ const DEPENDENCIES: [prefix: string, invalidates: string[]][] = [
 @Injectable({ providedIn: 'root' })
 export class ApiCache {
   private readonly entries = new Map<string, Entry>();
+  private generation = 0;
   hits = 0;
   misses = 0;
 
@@ -40,15 +41,22 @@ export class ApiCache {
       this.hits++;
       return entry.response;
     }
+    this.entries.delete(key);
     this.misses++;
     return null;
   }
 
-  set(key: string, response: HttpResponse<unknown>): void {
-    this.entries.set(key, { response, savedAt: Date.now() });
+  trackResponse(key: string): (response: HttpResponse<unknown>) => void {
+    const generation = this.generation;
+    return (response) => {
+      if (this.generation === generation) {
+        this.entries.set(key, { response, savedAt: Date.now() });
+      }
+    };
   }
 
   invalidate(prefix: string): void {
+    this.generation++;
     for (const key of this.entries.keys()) {
       if (key === prefix || key.startsWith(`${prefix}/`) || key.startsWith(`${prefix}?`)) {
         this.entries.delete(key);
@@ -65,6 +73,7 @@ export class ApiCache {
   }
 
   clear(): void {
+    this.generation++;
     this.entries.clear();
   }
 }
@@ -73,7 +82,9 @@ export const cacheInterceptor: HttpInterceptorFn = (request, next) => {
   const cache = inject(ApiCache);
 
   if (request.method !== 'GET') {
-    return next(request).pipe(finalize(() => cache.invalidateAfterChange(request.url)));
+    return next(request).pipe(tap((event) => {
+      if (event instanceof HttpResponse) cache.invalidateAfterChange(request.url);
+    }));
   }
 
   const options = request.context.get(CACHE);
@@ -88,10 +99,11 @@ export const cacheInterceptor: HttpInterceptorFn = (request, next) => {
       return of(hit.clone());
     }
   }
+  const save = cache.trackResponse(key);
   return next(request).pipe(
     tap((event) => {
       if (event instanceof HttpResponse) {
-        cache.set(key, event);
+        save(event);
       }
     }),
   );

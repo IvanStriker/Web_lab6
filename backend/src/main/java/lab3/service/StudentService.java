@@ -79,6 +79,7 @@ public class StudentService {
         }
         LocalDate today = LocalDate.now();
         var ids = new HashSet<Integer>();
+        var versionedIds = new HashSet<Integer>();
         var datesToCheck = new HashMap<Integer, StudentRequest>();
         for (int i = 0; i < rows.size(); i++) {
             StudentImportRow row = rows.get(i);
@@ -88,9 +89,11 @@ public class StudentService {
                 if (!ids.add(student.id())) {
                     throw new ApiException(409, "Повтор ИСУ в CSV: " + student.id());
                 }
-                if (allowEditing && row.revision() != null
-                        && !row.revision().matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")) {
-                    throw new ApiException(422, "Некорректная ревизия студента");
+                if (allowEditing && row.revision() != null && !row.revision().isEmpty()) {
+                    if (!row.revision().matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")) {
+                        throw new ApiException(422, "Некорректная ревизия студента");
+                    }
+                    versionedIds.add(student.id());
                 }
                 LocalDate date = student.moveinDate();
                 if (date != null && (date.isBefore(today) || date.isAfter(today.plusMonths(6)))) {
@@ -102,11 +105,17 @@ public class StudentService {
                         "Запись " + (i + 2) + ": " + error.getMessage(), error.getDetails());
             }
         }
-        if (!datesToCheck.isEmpty()) {
-            for (Student existing : repository.lockBatch(datesToCheck.keySet())) {
+        if (!versionedIds.isEmpty() || !datesToCheck.isEmpty()) {
+            // Lock existing rows in upsert order and keep versioned students from being deleted during import.
+            for (Student existing : repository.lockBatch(ids)) {
+                versionedIds.remove(existing.getId());
+                if (!datesToCheck.containsKey(existing.getId())) continue;
                 if (Objects.equals(existing.getMoveinDate(), datesToCheck.get(existing.getId()).moveinDate())) {
                     datesToCheck.remove(existing.getId());
                 }
+            }
+            if (!versionedIds.isEmpty()) {
+                throw importConflict(versionedIds.stream().sorted().limit(10).toList());
             }
             if (!datesToCheck.isEmpty()) {
                 throw new ApiException(422, "Дата заселения вне допустимого диапазона, ИСУ: "
@@ -121,15 +130,19 @@ public class StudentService {
             }
             List<Integer> conflicts = repository.findUnappliedImportIds(batch);
             if (!conflicts.isEmpty()) {
-                throw new ApiException(409, "Устаревшая ревизия. ИСУ (до 10): "
-                        + String.join(", ", conflicts.stream().map(String::valueOf).toList())
-                        + ". Импорт отменён целиком.");
+                throw importConflict(conflicts);
             }
         }
         if (saved > 0) {
             audit.imported("student", saved, username);
         }
         return saved;
+    }
+
+    private static ApiException importConflict(List<Integer> ids) {
+        return new ApiException(409, "Студент удалён или изменён. ИСУ (до 10): "
+                + String.join(", ", ids.stream().map(String::valueOf).toList())
+                + ". Импорт отменён целиком.");
     }
 
     @Transactional

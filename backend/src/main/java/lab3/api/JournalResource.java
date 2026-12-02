@@ -79,7 +79,7 @@ public class JournalResource {
 
     @POST
     @Path("/csv")
-    @RolesAllowed({"ADMIN", "USER"})
+    @RolesAllowed("ADMIN")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     public Map<String, Integer> importStudents(List<StudentImportRow> rows,
