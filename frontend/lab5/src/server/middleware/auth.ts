@@ -13,7 +13,7 @@ import {
 
 const BACKEND_URL = (process.env['BACKEND_URL'] ?? 'http://localhost:8080').replace(/\/$/, '');
 
-const PROTECTED = [/^\/students(\/|$)/, /^\/users(\/|$)/, /^\/profile\/?$/];
+const PROTECTED = [/^\/student-journal\/?$/, /^\/students(\/|$)/, /^\/users(\/|$)/, /^\/profile\/?$/];
 const ADMIN_ONLY = [/^\/users(\/|$)/, /^\/students\/new\/?$/, /^\/students\/[^/]+\/edit\/?$/];
 const GUEST_ONLY = [/^\/login\/?$/, /^\/register\/?$/];
 

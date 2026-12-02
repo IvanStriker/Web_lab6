@@ -7,6 +7,7 @@ import lab3.model.User;
 import lab3.repository.RefreshTokenRepository;
 import lab3.repository.UserRepository;
 import lab3.service.ApiException;
+import lab3.service.AuditJournal;
 import lab3.service.RequestValidator;
 import lab3.service.UserService;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,9 @@ class UserServiceTest {
 
     @Mock
     private RequestValidator validator;
+
+    @Mock
+    private AuditJournal audit;
 
     @InjectMocks
     private UserService service;

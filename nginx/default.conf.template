@@ -1,0 +1,42 @@
+server {
+    listen 80;
+    listen 443 ssl;
+    ssl_certificate /etc/nginx/tls/server.crt;
+    ssl_certificate_key /etc/nginx/tls/server.key;
+    server_tokens off;
+    resolver 127.0.0.11 valid=5s ipv6=off;
+    resolver_timeout 3s;
+    set $java_upstream ${BACKEND_URL};
+    set $journal_upstream ${JOURNAL_PROXY_URL};
+    set $frontend_upstream ${FRONTEND_URL};
+
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    location = /api/journal-support { return 404; }
+    location ^~ /api/journal-support/ { return 404; }
+    location ^~ /private/ { return 404; }
+
+    location ~ ^/api/(users(/|$)|auth/(register|me(/notifications)?)/?$) {
+        client_max_body_size 64k;
+        proxy_http_version 1.1;
+        proxy_pass $journal_upstream;
+    }
+
+    location ~ ^/(api/|openapi|swagger\.html) {
+        proxy_pass $java_upstream;
+    }
+
+    location ~ ^/(live|transfers)/ {
+        client_max_body_size 20m;
+        proxy_http_version 1.1;
+        proxy_request_buffering off;
+        proxy_read_timeout 35s;
+        proxy_pass $journal_upstream;
+    }
+
+    location / {
+        proxy_pass $frontend_upstream;
+    }
+}

@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:17
+    networks: [database]
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
@@ -15,6 +16,7 @@ services:
 
   backend:
     build: ./backend
+    networks: [default, database]
     depends_on:
       db:
         condition: service_healthy
@@ -22,6 +24,8 @@ services:
       DB_URL: jdbc:postgresql://db:5432/${DB_NAME}?stringtype=unspecified
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      JOURNAL_PROXY_URL: http://journal:8000
+      JOURNAL_RELAY_SECRET: ${JOURNAL_RELAY_SECRET:-lab6-local-only}
       JWT_SECRET: ${JWT_SECRET}
       JWT_ACCESS_TTL_MINUTES: ${JWT_ACCESS_TTL_MINUTES}
       JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS}
@@ -35,21 +39,41 @@ services:
       - backend
     environment:
       BACKEND_URL: ${BACKEND_URL}
+      JOURNAL_PROXY_URL: http://journal:8000
 
   nginx:
-    image: nginx:stable-alpine
+    build: ./nginx
     depends_on:
       frontend:
-        condition: service_healthy
+        condition: service_started
       backend:
         condition: service_started
     environment:
       BACKEND_URL: ${BACKEND_URL}
       FRONTEND_URL: ${FRONTEND_URL}
+      JOURNAL_PROXY_URL: http://journal:8000
     volumes:
-      - ./frontend/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
     ports:
       - "${APP_PORT}:80"
+      - "${APP_HTTPS_PORT:-8443}:443"
+
+  journal:
+    build: ./journal
+    depends_on:
+      backend:
+        condition: service_started
+    environment:
+      BACKEND_URL: ${BACKEND_URL}
+      JOURNAL_RELAY_SECRET: ${JOURNAL_RELAY_SECRET:-lab6-local-only}
+      WEBRTC_PUBLIC_HOST: ${WEBRTC_PUBLIC_HOST:-127.0.0.1}
+      WEBRTC_ICE_SERVERS: "${WEBRTC_ICE_SERVERS:-[]}"
+    ports:
+      - "42000-42049:42000-42049/udp"
+
+networks:
+  database:
+    internal: true
 
 volumes:
   pgdata:

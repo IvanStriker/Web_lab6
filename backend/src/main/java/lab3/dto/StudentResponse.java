@@ -12,7 +12,8 @@ public record StudentResponse(
         Integer room,
         LocalDate moveinDate,
         String country,
-        String notes) {
+        String notes,
+        String revision) {
 
     public static StudentResponse from(Student student) {
         return new StudentResponse(
@@ -23,6 +24,7 @@ public record StudentResponse(
                 student.getRoom(),
                 student.getMoveinDate(),
                 student.getCountry(),
-                student.getNotes());
+                student.getNotes(),
+                student.getRevision());
     }
 }

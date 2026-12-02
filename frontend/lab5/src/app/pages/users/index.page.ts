@@ -1,15 +1,10 @@
-import { KeyValuePipe } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { CatalogList } from '../../components/catalog-list/catalog-list';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouteMeta } from '@analogjs/router';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { ConfirmButton } from '../../components/confirm-button/confirm-button';
-import { DataTable } from '../../components/data-table/data-table';
-import { FilterPanel } from '../../components/filter-panel/filter-panel';
-import { ListToolbar } from '../../components/list-toolbar/list-toolbar';
-import { Loader } from '../../components/loader/loader';
-import { Pagination } from '../../components/pagination/pagination';
 import { AuthService } from '../../core/auth.service';
 import { AuthStore } from '../../core/auth.store';
 import { fullMessage } from '../../core/errors';
@@ -24,9 +19,8 @@ export const routeMeta: RouteMeta = {
 };
 
 @Component({
-  imports: [RouterLink, KeyValuePipe, ListToolbar, FilterPanel, DataTable, ConfirmButton, Pagination, Loader],
+  imports: [RouterLink, CatalogList, ConfirmButton],
   selector: 'app-users',
-  styleUrl: '../../styles/list.scss',
   templateUrl: './index.page.html',
 })
 export default class UsersPage {
@@ -37,7 +31,6 @@ export default class UsersPage {
 
   protected readonly columns = USER_FIELDS;
   protected readonly filterFields = USER_FILTERS;
-  protected readonly showFilters = signal(false);
 
   protected readonly list = new ListState<User>({
     filterKeys: USER_FIELDS.map((field) => field.key),
@@ -55,8 +48,6 @@ export default class UsersPage {
       } else if (result.data?.username === this.store.user()?.username) {
         this.auth.accountDeleted();
         return;
-      } else {
-        this.notices.success(`Учетная запись ${result.data?.username} удалена`);
       }
       this.list.reload();
     });

@@ -4,7 +4,6 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { RouteMeta } from '@analogjs/router';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { NoticeStore } from '../../core/notice.store';
 import { Action } from '../../core/rx';
 import { EMAIL_PATTERN, errorText, passwordBytes, sameAs, USERNAME_PATTERN } from '../../core/validators';
 
@@ -27,7 +26,6 @@ interface RegisterValue {
 export default class RegisterPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly notices = inject(NoticeStore);
 
   protected readonly errorText = errorText;
   protected readonly serverError = signal('');
@@ -61,7 +59,6 @@ export default class RegisterPage {
         this.serverDetails.set(result.error.details);
         return;
       }
-      this.notices.success('Регистрация прошла успешно');
       this.router.navigate(['/profile']);
     });
   }

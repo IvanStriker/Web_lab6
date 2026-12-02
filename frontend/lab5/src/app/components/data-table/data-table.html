@@ -28,7 +28,7 @@
         </tr>
       } @empty {
         <tr>
-          <td [attr.colspan]="columns().length + 1" class="empty">{{ emptyText() }}</td>
+          <td [attr.colspan]="columns().length + (actions() ? 1 : 0)" class="empty">{{ emptyText() }}</td>
         </tr>
       }
     </tbody>

@@ -31,15 +31,26 @@ public class JwtService {
     private long refreshTtlDays;
 
     private Algorithm algorithm;
+    private Algorithm accessAlgorithm;
+    private java.security.interfaces.RSAPublicKey publicKey;
+
+    public String verificationKey() {
+        return java.util.Base64.getEncoder().encodeToString(publicKey.getEncoded());
+    }
     private JWTVerifier accessVerifier;
     private JWTVerifier refreshVerifier;
 
-    void init(@Observes Startup event) {
+    void init(@Observes Startup event) throws java.security.GeneralSecurityException {
         if (secret.length() < 32) {
             throw new IllegalStateException("JWT_SECRET должен быть не короче 32 символов");
         }
         algorithm = Algorithm.HMAC256(secret);
-        accessVerifier = JWT.require(algorithm).withClaim("type", "access").withClaimPresence("uid").build();
+        var generator = java.security.KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        var pair = generator.generateKeyPair();
+        publicKey = (java.security.interfaces.RSAPublicKey) pair.getPublic();
+        accessAlgorithm = Algorithm.RSA256(publicKey, (java.security.interfaces.RSAPrivateKey) pair.getPrivate());
+        accessVerifier = JWT.require(accessAlgorithm).withClaim("type", "access").withClaimPresence("uid").build();
         refreshVerifier = JWT.require(algorithm).withClaim("type", "refresh").build();
     }
 
@@ -52,7 +63,7 @@ public class JwtService {
                 .withClaim("type", "access")
                 .withIssuedAt(now)
                 .withExpiresAt(now.plus(getAccessTtl()))
-                .sign(algorithm);
+                .sign(accessAlgorithm);
     }
 
     public String createRefreshToken(String username, String tokenId) {

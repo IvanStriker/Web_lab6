@@ -80,7 +80,14 @@ public class StudentResource {
     @Path("/{id}")
     @RolesAllowed("ADMIN")
     @Operation(summary = "Заменить данные студента целиком")
-    public StudentResponse replace(@PathParam("id") int id, StudentRequest request) {
+    public StudentResponse replace(@PathParam("id") int id, StudentRequest request,
+                                   @jakarta.ws.rs.HeaderParam("If-Match") String revision) {
+        if (revision != null) {
+            if (!revision.matches("\"[0-9a-f-]{36}\"")) {
+                throw new lab3.service.ApiException(400, "Некорректный If-Match");
+            }
+            return studentService.replaceFromCsv(id, request, currentUser(), revision.substring(1, 37));
+        }
         return studentService.replace(id, request, currentUser());
     }
 

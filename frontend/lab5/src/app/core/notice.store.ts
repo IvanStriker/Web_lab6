@@ -1,22 +1,31 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { effect, inject, Injectable, signal } from '@angular/core';
+import { AuthStore } from './auth.store';
 import { injectIsBrowser, ServerContext } from './server-context';
 import { FlashMessage, flashCookie } from './session';
 
-export interface Notice {
+interface Notice extends FlashMessage {
   id: number;
-  text: string;
-  error: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
 export class NoticeStore {
-  readonly notices = signal<Notice[]>([]);
-  private nextId = 1;
+  readonly current = signal<Notice | null>(null);
+  private readonly auth = inject(AuthStore);
   private readonly isBrowser = injectIsBrowser();
   private readonly server = inject(ServerContext);
   private readonly pending: FlashMessage[] = [];
+  private nextId = 1;
+  private timer?: ReturnType<typeof setTimeout>;
 
-  success(text: string): void {
+  constructor() {
+    if (this.isBrowser) {
+      effect(() => {
+        if (this.auth.user()?.notificationsEnabled === false) this.clear();
+      });
+    }
+  }
+
+  liveEvent(text: string): void {
     this.add(text, false);
   }
 
@@ -25,21 +34,42 @@ export class NoticeStore {
   }
 
   remove(id: number): void {
-    this.notices.update((list) => list.filter((notice) => notice.id !== id));
+    if (this.current()?.id !== id) return;
+    clearTimeout(this.timer);
+    this.current.set(null);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.showNext();
+    }, 500);
+  }
+
+  clear(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.pending.length = 0;
+    this.current.set(null);
   }
 
   showAll(messages: FlashMessage[]): void {
-    messages.forEach((message) => this.add(message.text, message.error));
+    messages.filter((message) => message.error).forEach((message) => this.error(message.text));
   }
 
   private add(text: string, error: boolean): void {
-    if (!this.isBrowser) {
-      this.pending.push({ text, error });
+    if (this.auth.user()?.notificationsEnabled === false) return;
+    this.pending.push({ text, error });
+    if (this.isBrowser) {
+      this.showNext();
+    } else {
       this.server.appendSetCookie([flashCookie(this.pending)]);
-      return;
     }
+  }
+
+  private showNext(): void {
+    if (this.timer !== undefined || this.current() || this.auth.user()?.notificationsEnabled === false) return;
+    const message = this.pending.shift();
+    if (!message) return;
     const id = this.nextId++;
-    this.notices.update((list) => [...list, { id, text, error }]);
-    setTimeout(() => this.remove(id), error ? 8000 : 4000);
+    this.current.set({ ...message, id });
+    this.timer = setTimeout(() => this.remove(id), message.error ? 8000 : 4000);
   }
 }

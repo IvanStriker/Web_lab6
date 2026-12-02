@@ -8,6 +8,7 @@ import lab3.dto.StudentResponse;
 import lab3.model.Student;
 import lab3.repository.StudentRepository;
 import lab3.service.ApiException;
+import lab3.service.AuditJournal;
 import lab3.service.RequestValidator;
 import lab3.service.StudentService;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,9 @@ class StudentServiceTest {
 
     @Spy
     private Jsonb jsonb = JsonbBuilder.create();
+
+    @Mock
+    private AuditJournal audit;
 
     @InjectMocks
     private StudentService service;
@@ -84,7 +88,7 @@ class StudentServiceTest {
     void patchChangesOnlyGivenFieldsAndNullClears() {
         Student student = student();
         student.setDormitory(8);
-        when(repository.findById(412345)).thenReturn(Optional.of(student));
+        when(repository.lock(412345)).thenReturn(Optional.of(student));
         var changes = Json.createObjectBuilder().add("room", 12).addNull("dormitory").build();
 
         StudentResponse updated = service.patch(412345, changes, "admin");
@@ -96,7 +100,7 @@ class StudentServiceTest {
 
     @Test
     void idCannotBeChanged() {
-        when(repository.findById(412345)).thenReturn(Optional.of(student()));
+        when(repository.lock(412345)).thenReturn(Optional.of(student()));
         var changes = Json.createObjectBuilder().add("id", 1).build();
 
         ApiException error = assertThrows(ApiException.class, () -> service.patch(412345, changes, "admin"));

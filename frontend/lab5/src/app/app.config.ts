@@ -1,4 +1,4 @@
-import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
+import { HttpXhrBackend, provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideClientHydration, withEventReplay, withHttpTransferCacheOptions } from '@angular/platform-browser';
 import { provideFileRouter } from '@analogjs/router';
@@ -16,7 +16,13 @@ export const appConfig: ApplicationConfig = {
       withPreloading(PreloadAllModules),
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
     ),
-    provideHttpClient(withFetch(), withInterceptors([cacheInterceptor, authInterceptor])),
+    provideHttpClient(withFetch(), withInterceptors([
+      cacheInterceptor,
+      authInterceptor,
+      (request, next) => request.url === '/transfers/imports' && request.reportUploadProgress
+        ? inject(HttpXhrBackend).handle(request)
+        : next(request),
+    ])),
     provideClientHydration(
       withEventReplay(),
       withHttpTransferCacheOptions({ includeRequestsWithAuthHeaders: true }),

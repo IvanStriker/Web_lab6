@@ -20,9 +20,6 @@
             <property name="eclipselink.target-database" value="PostgreSQL"/>
             <property name="eclipselink.logging.logger" value="JavaLogger"/>
 
-            <property name="jakarta.persistence.schema-generation.database.action" value="create"/>
-            <property name="jakarta.persistence.schema-generation.create-source" value="script"/>
-            <property name="jakarta.persistence.schema-generation.create-script-source" value="META-INF/sql/create.sql"/>
         </properties>
     </persistence-unit>
 </persistence>

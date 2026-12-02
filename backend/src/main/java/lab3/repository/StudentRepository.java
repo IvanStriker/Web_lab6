@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 @ApplicationScoped
 public class StudentRepository {
@@ -25,6 +26,69 @@ public class StudentRepository {
 
     public Optional<Student> findById(int id) {
         return Optional.ofNullable(em.find(Student.class, id));
+    }
+
+    public Optional<Student> lock(int id) {
+        return Optional.ofNullable(em.find(Student.class, id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE,
+                java.util.Map.of("jakarta.persistence.cache.retrieveMode", jakarta.persistence.CacheRetrieveMode.BYPASS)));
+    }
+
+    public List<Student> lockBatch(Set<Integer> ids) {
+        return em.createQuery("SELECT s FROM Student s WHERE s.id IN :ids ORDER BY s.id", Student.class)
+                .setParameter("ids", ids)
+                .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
+    }
+
+    private static final String IMPORT_ROWS = """
+            WITH incoming AS (
+                SELECT row.id, row.name, row."group" AS group_name, row.dormitory, row.room,
+                       row."moveinDate" AS movein_date, row.country, row.notes, batch.revision
+                FROM jsonb_to_recordset(CAST(? AS jsonb)) AS batch(student JSONB, revision TEXT)
+                CROSS JOIN LATERAL jsonb_to_record(batch.student) AS row(
+                    id INTEGER, name TEXT, "group" TEXT, dormitory INTEGER, room INTEGER,
+                    "moveinDate" DATE, country TEXT, notes TEXT)
+            )
+            """;
+
+    public int saveBatch(String students, boolean allowEditing) {
+        String statement = """
+                INSERT INTO students (id, name, group_name, dormitory, room, movein_date, country, notes)
+                SELECT id, name, group_name, dormitory, room, movein_date, country, notes
+                FROM incoming
+                ORDER BY id
+                ON CONFLICT (id)
+                """;
+        String conflict = allowEditing ? """
+                DO UPDATE SET
+                    name = EXCLUDED.name, group_name = EXCLUDED.group_name,
+                    dormitory = EXCLUDED.dormitory, room = EXCLUDED.room,
+                    movein_date = EXCLUDED.movein_date, country = EXCLUDED.country,
+                    notes = EXCLUDED.notes, revision = EXCLUDED.revision
+                WHERE (students.name, students.group_name, students.dormitory, students.room,
+                       students.movein_date, students.country, students.notes)
+                    IS DISTINCT FROM
+                      (EXCLUDED.name, EXCLUDED.group_name, EXCLUDED.dormitory, EXCLUDED.room,
+                       EXCLUDED.movein_date, EXCLUDED.country, EXCLUDED.notes)
+                  AND (EXCLUDED.id IN (SELECT id FROM incoming WHERE revision IS NULL)
+                    OR (EXCLUDED.id, students.revision) IN (SELECT id, revision FROM incoming))
+                """ : "DO NOTHING";
+        return em.createNativeQuery(IMPORT_ROWS + statement + conflict).setParameter(1, students).executeUpdate();
+    }
+
+    public List<Integer> findUnappliedImportIds(String students) {
+        // The upsert keeps conflicting rows locked, including rows skipped by its WHERE clause.
+        List<?> ids = em.createNativeQuery(IMPORT_ROWS + """
+                SELECT i.id
+                FROM incoming i
+                LEFT JOIN students s ON s.id = i.id
+                WHERE s.id IS NULL
+                   OR (s.name, s.group_name, s.dormitory, s.room, s.movein_date, s.country, s.notes)
+                      IS DISTINCT FROM
+                      (i.name, i.group_name, i.dormitory, i.room, i.movein_date, i.country, i.notes)
+                ORDER BY i.id LIMIT 10
+                """).setParameter(1, students).getResultList();
+        return ids.stream().map(id -> ((Number) id).intValue()).toList();
     }
 
     public List<Student> find(StudentQuery query) {

@@ -2,6 +2,7 @@ package lab3.repository;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -16,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 @ApplicationScoped
 public class UserRepository {
@@ -58,6 +60,28 @@ public class UserRepository {
                 .setParameter("username", username)
                 .getResultStream()
                 .findFirst();
+    }
+
+    public List<User> lockByUsernames(Set<String> names) {
+        return em.createQuery("SELECT u FROM User u WHERE u.username IN :names ORDER BY u.username", User.class)
+                .setParameter("names", names)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
+    }
+
+    public int saveImport(String changes) {
+        return em.createNativeQuery("""
+                WITH incoming AS (
+                    SELECT * FROM jsonb_to_recordset(CAST(? AS jsonb)) AS row(
+                        "existingId" BIGINT, username TEXT, email TEXT, role TEXT, "passwordHash" TEXT)
+                )
+                INSERT INTO users (username, email, role, password_hash, created_at)
+                SELECT username, email, CAST(role AS user_role), "passwordHash", LOCALTIMESTAMP
+                FROM incoming ORDER BY username
+                ON CONFLICT (username) DO UPDATE SET
+                    email = EXCLUDED.email, role = EXCLUDED.role, password_hash = EXCLUDED.password_hash
+                WHERE (users.id, users.username) IN (SELECT "existingId", username FROM incoming)
+                """).setParameter(1, changes).executeUpdate();
     }
 
     public long countByRole(Role role) {

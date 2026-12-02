@@ -11,6 +11,7 @@ import { NoticeStore } from './core/notice.store';
 import { poll } from './core/rx';
 import { injectIsBrowser } from './core/server-context';
 import { TokenStorage } from './core/token-storage';
+import { StudentLive } from './core/student-live';
 
 @Component({
   imports: [RouterOutlet, Navbar, Stars, Notice],
@@ -37,6 +38,7 @@ export class App {
   );
 
   constructor() {
+    inject(StudentLive);
     if (injectIsBrowser()) {
       inject(NoticeStore).showAll(inject(TokenStorage).takeFlash());
     }

@@ -5,7 +5,6 @@ import { of, tap } from 'rxjs';
 import { Loader } from '../loader/loader';
 import { StudentForm } from '../student-form/student-form';
 import { Student, StudentChanges } from '../../core/models';
-import { NoticeStore } from '../../core/notice.store';
 import { Action, LoadState, loadWith } from '../../core/rx';
 import { errorStatus, ServerContext } from '../../core/server-context';
 import { StudentsApi } from '../../core/students.api';
@@ -21,7 +20,6 @@ export class StudentEditor {
 
   private readonly api = inject(StudentsApi);
   private readonly router = inject(Router);
-  private readonly notices = inject(NoticeStore);
   private readonly server = inject(ServerContext);
 
   protected readonly isNew = computed(() => !this.id());
@@ -49,7 +47,6 @@ export class StudentEditor {
         return;
       }
       const student = result.data as Student;
-      this.notices.success(this.isNew() ? `Студент ${student.name} добавлен` : `Данные студента ${student.id} обновлены`);
       this.router.navigate(['/students', student.id]);
     });
   }

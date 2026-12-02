@@ -4,7 +4,6 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { RouteMeta } from '@analogjs/router';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { NoticeStore } from '../../core/notice.store';
 import { Action } from '../../core/rx';
 import { errorText } from '../../core/validators';
 
@@ -23,7 +22,6 @@ export default class LoginPage {
 
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly notices = inject(NoticeStore);
 
   protected readonly errorText = errorText;
   protected readonly serverError = signal('');
@@ -42,7 +40,6 @@ export default class LoginPage {
         this.serverError.set(result.error.message);
         return;
       }
-      this.notices.success(`Добро пожаловать, ${result.data?.username}`);
       this.router.navigateByUrl(this.returnUrl() || '/students');
     });
   }

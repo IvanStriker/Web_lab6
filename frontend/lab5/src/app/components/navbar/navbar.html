@@ -8,6 +8,10 @@
       <app-icon name="students" class="ico" />
       <span class="label">Студенты</span>
     </a>
+    <a routerLink="/student-journal" routerLinkActive="active" aria-label="Журнал" title="Журнал">
+      <app-icon name="journal" class="ico" />
+      <span class="label">Журнал</span>
+    </a>
     @if (store.isAdmin()) {
       <a routerLink="/users" routerLinkActive="active" title="Пользователи">
         <app-icon name="users" class="ico" />

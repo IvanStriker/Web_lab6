@@ -5,7 +5,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
+import lab3.dto.CurrentUserResponse;
 import lab3.dto.LoginRequest;
+import lab3.dto.NotificationPreference;
 import lab3.dto.ProfileUpdateRequest;
 import lab3.dto.RefreshRequest;
 import lab3.dto.RegisterRequest;
@@ -37,6 +39,9 @@ public class AuthService {
     private UserRepository users;
 
     @Inject
+    private AuditJournal audit;
+
+    @Inject
     private RefreshTokenRepository refreshTokens;
 
     @Inject
@@ -64,6 +69,7 @@ public class AuthService {
         }
 
         User user = createUser(request.username(), request.email(), request.password(), Role.USER);
+        audit.user("created", user.getUsername(), user.getUsername());
         log.info("Зарегистрирован пользователь {}", user.getUsername());
         return UserResponse.from(user);
     }
@@ -123,17 +129,30 @@ public class AuthService {
         log.info("Пользователь {} вышел из системы", token.getSubject());
     }
 
-    public UserResponse getUser(String username) {
+    public CurrentUserResponse getUser(String username) {
+        return CurrentUserResponse.from(findUser(username));
+    }
+
+    @Transactional
+    public CurrentUserResponse setNotificationPreference(String username, NotificationPreference preference) {
+        validator.validate(preference);
+        User user = findUser(username);
+        if (user.isNotificationsEnabled() != preference.enabled()) {
+            user.setNotificationsEnabled(preference.enabled());
+            audit.user("updated", user.getUsername(), username);
+        }
+        return CurrentUserResponse.from(user);
+    }
+
+    private User findUser(String username) {
         return users.findByUsername(username)
-                .map(UserResponse::from)
                 .orElseThrow(() -> new ApiException(404, "Пользователь не найден"));
     }
 
     @Transactional
     public TokenResponse updateProfile(String username, ProfileUpdateRequest request) {
         validator.validate(request);
-        User user = users.findByUsername(username)
-                .orElseThrow(() -> new ApiException(404, "Пользователь не найден"));
+        User user = findUser(username);
         userService.update(user.getId(),
                 new UserUpdateRequest(request.username(), request.email(), null, request.password()), username);
         return createTokens(user);
@@ -141,8 +160,7 @@ public class AuthService {
 
     @Transactional
     public void deleteProfile(String username) {
-        User user = users.findByUsername(username)
-                .orElseThrow(() -> new ApiException(404, "Пользователь не найден"));
+        User user = findUser(username);
         userService.delete(user.getId(), username);
     }
 

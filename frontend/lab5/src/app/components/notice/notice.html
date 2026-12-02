@@ -1,7 +1,6 @@
-<div class="list">
-  @for (notice of store.notices(); track notice.id) {
-    <div class="notice" [class.error]="notice.error" role="alert" (click)="store.remove(notice.id)">
-      {{ notice.text }}
-    </div>
-  }
-</div>
+@if (store.current(); as notice) {
+  <section class="notice" [class.error]="notice.error" aria-label="Уведомление">
+    <p [attr.role]="notice.error ? 'alert' : 'status'">{{ notice.text }}</p>
+    <button type="button" class="dismiss" aria-label="Закрыть уведомление" (click)="store.remove(notice.id)">×</button>
+  </section>
+}

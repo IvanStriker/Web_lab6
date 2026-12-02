@@ -24,6 +24,10 @@ export class AuthApi {
     return this.http.patch<TokenResponse>(`${this.url}/me`, changes);
   }
 
+  setNotifications(enabled: boolean): Observable<User> {
+    return this.http.put<User>(`${this.url}/me/notifications`, { enabled });
+  }
+
   deleteMe(): Observable<void> {
     return this.http.delete<void>(`${this.url}/me`);
   }

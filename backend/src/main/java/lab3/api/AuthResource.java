@@ -8,18 +8,20 @@ import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
+import lab3.dto.CurrentUserResponse;
 import lab3.dto.LoginRequest;
+import lab3.dto.NotificationPreference;
 import lab3.dto.ProfileUpdateRequest;
 import lab3.dto.RefreshRequest;
 import lab3.dto.RegisterRequest;
 import lab3.dto.TokenResponse;
-import lab3.dto.UserResponse;
 import lab3.service.AuthService;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirement;
@@ -74,8 +76,16 @@ public class AuthResource {
     @Path("/me")
     @SecurityRequirement(name = "bearer")
     @Operation(summary = "Текущий пользователь")
-    public UserResponse me() {
+    public CurrentUserResponse me() {
         return authService.getUser(securityContext.getUserPrincipal().getName());
+    }
+
+    @PUT
+    @Path("/me/notifications")
+    @SecurityRequirement(name = "bearer")
+    @Operation(summary = "Сохранить настройку отображения уведомлений текущего пользователя")
+    public CurrentUserResponse setNotifications(NotificationPreference preference) {
+        return authService.setNotificationPreference(securityContext.getUserPrincipal().getName(), preference);
     }
 
     @DELETE

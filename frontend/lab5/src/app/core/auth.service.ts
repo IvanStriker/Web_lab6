@@ -42,13 +42,18 @@ export class AuthService {
     );
   }
 
+  setNotifications(enabled: boolean): Observable<User> {
+    return this.api.setNotifications(enabled).pipe(tap((user) => {
+      if (this.store.user()?.id === user.id) this.store.setUser(user);
+    }));
+  }
+
   deleteMe(): Observable<void> {
     return this.api.deleteMe();
   }
 
   accountDeleted(): void {
     this.clearSession();
-    this.notices.success('Учетная запись удалена, вы вышли из системы');
     this.router.navigate(['/login']);
   }
 
@@ -94,6 +99,7 @@ export class AuthService {
   }
 
   clearSession(): void {
+    this.notices.clear();
     this.store.clear();
     this.cache.clear();
   }

@@ -56,7 +56,6 @@ export default class UserPage {
         this.auth.accountDeleted();
         return;
       }
-      this.notices.success(`Учетная запись ${this.username()} удалена`);
       this.router.navigate(['/users']);
     });
   }

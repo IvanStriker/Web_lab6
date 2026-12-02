@@ -7,7 +7,6 @@ import { UserForm } from '../user-form/user-form';
 import { AuthService } from '../../core/auth.service';
 import { AuthStore } from '../../core/auth.store';
 import { NewUser, User, UserChanges } from '../../core/models';
-import { NoticeStore } from '../../core/notice.store';
 import { Action, LoadState, loadWith } from '../../core/rx';
 import { errorStatus, ServerContext } from '../../core/server-context';
 import { UsersApi } from '../../core/users.api';
@@ -25,7 +24,6 @@ export class UserEditor {
   private readonly auth = inject(AuthService);
   private readonly store = inject(AuthStore);
   private readonly router = inject(Router);
-  private readonly notices = inject(NoticeStore);
   private readonly server = inject(ServerContext);
 
   protected readonly isNew = computed(() => !this.username());
@@ -65,10 +63,9 @@ export class UserEditor {
         this.auth
           .logout()
           .pipe(switchMap(() => this.router.navigate(['/login'])))
-          .subscribe(() => this.notices.success('Данные вашей учетной записи изменены, войдите снова'));
+          .subscribe();
         return;
       }
-      this.notices.success(this.isNew() ? `Учетная запись ${saved.username} создана` : `Учетная запись ${saved.username} обновлена`);
       this.router.navigate(['/users', saved.username]);
     });
   }

@@ -6,5 +6,5 @@ import { Component, input } from '@angular/core';
   templateUrl: './icon.html',
 })
 export class Icon {
-  readonly name = input.required<'students' | 'users' | 'profile' | 'logout' | 'register'>();
+  readonly name = input.required<'students' | 'journal' | 'users' | 'profile' | 'logout' | 'register'>();
 }

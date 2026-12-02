@@ -9,14 +9,21 @@ import { appConfig } from './app.config';
 
 const BACKEND_URL = (process.env['BACKEND_URL'] ?? 'http://localhost:8080').replace(/\/$/, '');
 
+const JOURNAL_URL = (process.env['JOURNAL_PROXY_URL'] ?? 'http://localhost:8000').replace(/\/$/, '');
+
 @Injectable()
 class BackendFetch extends FetchBackend {
   private readonly pageOrigin = inject(DOCUMENT).location.origin;
 
   override handle(request: HttpRequest<unknown>): Observable<HttpEvent<unknown>> {
     const url = new URL(request.url, this.pageOrigin);
-    if (url.origin === this.pageOrigin && url.pathname.startsWith('/api/')) {
-      request = request.clone({ url: `${BACKEND_URL}${url.pathname}${url.search}` });
+    if (url.origin === this.pageOrigin) {
+      if (url.pathname === '/live/history/page' ||
+          /^\/api\/(users(?:\/\d+)?|auth\/(register|me(?:\/notifications)?))\/?$/.test(url.pathname)) {
+        request = request.clone({ url: `${JOURNAL_URL}${url.pathname}${url.search}` });
+      } else if (url.pathname.startsWith('/api/')) {
+        request = request.clone({ url: `${BACKEND_URL}${url.pathname}${url.search}` });
+      }
     }
     return super.handle(request);
   }

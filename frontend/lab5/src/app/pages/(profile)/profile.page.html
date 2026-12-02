@@ -18,6 +18,21 @@
         </ul>
       </div>
 
+      <section class="panel settings" aria-labelledby="profile-settings">
+        <h3 id="profile-settings">Настройки</h3>
+        <label class="notification-option">
+          <input type="checkbox" [checked]="notificationsDraft() ?? (user.notificationsEnabled !== false)" [disabled]="notificationsAction.busy()"
+            (change)="changeNotifications($event)" />
+          Показывать уведомления
+        </label>
+        @if (notificationsStatus()) {
+          <p class="muted" role="status">{{ notificationsStatus() }}</p>
+        }
+        @if (notificationsError()) {
+          <p class="form-error" role="alert">{{ notificationsError() }}</p>
+        }
+      </section>
+
       <div class="actions">
         <a routerLink="/students" class="btn">К списку студентов</a>
         <button type="button" class="btn btn-edit" (click)="startEdit()">Редактировать профиль</button>

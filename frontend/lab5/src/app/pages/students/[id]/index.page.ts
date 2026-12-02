@@ -50,7 +50,6 @@ export default class StudentPage {
         this.notices.error(fullMessage(result.error));
         return;
       }
-      this.notices.success(`Студент ${this.id()} удалён`);
       this.router.navigate(['/students']);
     });
   }

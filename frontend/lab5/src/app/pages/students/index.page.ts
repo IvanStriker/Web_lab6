@@ -1,15 +1,9 @@
-import { KeyValuePipe } from '@angular/common';
+import { CatalogList } from '../../components/catalog-list/catalog-list';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouteMeta } from '@analogjs/router';
 import { RouterLink } from '@angular/router';
-import { map } from 'rxjs';
 import { ConfirmButton } from '../../components/confirm-button/confirm-button';
-import { DataTable } from '../../components/data-table/data-table';
-import { FilterPanel } from '../../components/filter-panel/filter-panel';
-import { ListToolbar } from '../../components/list-toolbar/list-toolbar';
-import { Loader } from '../../components/loader/loader';
-import { Pagination } from '../../components/pagination/pagination';
 import { AuthStore } from '../../core/auth.store';
 import { fullMessage } from '../../core/errors';
 import { ListState } from '../../core/list-state';
@@ -23,9 +17,8 @@ export const routeMeta: RouteMeta = {
 };
 
 @Component({
-  imports: [RouterLink, KeyValuePipe, ListToolbar, FilterPanel, DataTable, ConfirmButton, Pagination, Loader],
+  imports: [RouterLink, CatalogList, ConfirmButton],
   selector: 'app-students',
-  styleUrl: '../../styles/list.scss',
   templateUrl: './index.page.html',
 })
 export default class StudentsPage {
@@ -35,7 +28,6 @@ export default class StudentsPage {
 
   protected readonly filterFields = STUDENT_FILTERS;
   protected readonly showExtra = signal(false);
-  protected readonly showFilters = signal(false);
 
   protected readonly columns = computed(() =>
     this.showExtra() ? STUDENT_FIELDS : STUDENT_FIELDS.filter((field) => ['id', 'name', 'group'].includes(field.key)),
@@ -48,14 +40,12 @@ export default class StudentsPage {
     load: (query, fresh) => this.api.list(query, fresh),
   });
 
-  protected readonly deleteAction = new Action((student: Student) => this.api.remove(student.id).pipe(map(() => student)));
+  protected readonly deleteAction = new Action((student: Student) => this.api.remove(student.id));
 
   constructor() {
     this.deleteAction.results$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe((result) => {
       if (result.error) {
         this.notices.error(fullMessage(result.error));
-      } else {
-        this.notices.success(`Студент ${result.data?.name} удалён`);
       }
       this.list.reload();
     });

@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { RouteMeta } from '@analogjs/router';
-import { AuthStore } from '../core/auth.store';
+import { AuthStore } from '../../core/auth.store';
 
 export const routeMeta: RouteMeta = {
   title: 'CRM студентов',

@@ -38,12 +38,12 @@ def student_data(student_id, index):
 def main():
     parser = argparse.ArgumentParser(description="Добавляет тестовых студентов через REST API.")
     parser.add_argument("--count", type=int, default=10_000)
-    parser.add_argument("--start-id", type=int, default=1_000_001)
+    parser.add_argument("--start-id", type=int, default=600_001)
     parser.add_argument("--url", default="http://localhost:8080")
     parser.add_argument("--username", default=os.getenv("ADMIN_USERNAME", "admin"))
     args = parser.parse_args()
-    if args.count < 1 or args.start_id < 1 or args.start_id + args.count - 1 > 2_147_483_647:
-        parser.error("Укажите положительное количество и диапазон ИСУ от 1 до 2147483647.")
+    if args.count < 1 or args.start_id < 100_000 or args.start_id + args.count - 1 > 999_999:
+        parser.error("Укажите положительное количество и диапазон ИСУ от 100000 до 999999.")
 
     base_url = args.url.rstrip("/")
     password = os.getenv("ADMIN_PASSWORD") or getpass.getpass("Пароль администратора: ")

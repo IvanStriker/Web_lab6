@@ -36,6 +36,17 @@ public class Student {
     @Column(name = "notes", length = 500)
     private String notes;
 
+    @Column(name = "revision", nullable = false, length = 36)
+    private String revision = java.util.UUID.randomUUID().toString();
+
+    public String getRevision() {
+        return revision;
+    }
+
+    public void renewRevision() {
+        revision = java.util.UUID.randomUUID().toString();
+    }
+
     protected Student() {
     }
 
