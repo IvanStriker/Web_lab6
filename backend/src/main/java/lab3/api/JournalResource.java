@@ -7,24 +7,29 @@ import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.SecurityContext;
+import jakarta.ws.rs.core.StreamingOutput;
 import jakarta.ws.rs.core.UriInfo;
+
 import lab3.dto.AuditQuery;
 import lab3.dto.StudentImportRow;
 import lab3.dto.UserImportRow;
-import java.util.Map;
 import lab3.service.ApiException;
+import lab3.service.AuditJournal;
+import lab3.service.CsvExport;
+import lab3.service.JwtService;
 import lab3.service.StudentService;
 import lab3.service.UserService;
+
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import lab3.service.JwtService;
-import lab3.service.AuditJournal;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
+import java.util.Map;
 
 @Path("/journal-support")
 public class JournalResource {
+    @Inject CsvExport export;
     @Inject JwtService jwt;
     @Inject AuditJournal audit;
     @Inject StudentService students;
@@ -45,7 +50,7 @@ public class JournalResource {
     @RolesAllowed({"ADMIN", "USER"})
     @Produces(MediaType.APPLICATION_JSON)
     public List<AuditJournal.Event> history(@QueryParam("before") @DefaultValue("9223372036854775807") long before) {
-        return audit.read(before, false);
+        return audit.history(before);
     }
 
     @GET
@@ -54,6 +59,22 @@ public class JournalResource {
     @Produces(MediaType.APPLICATION_JSON)
     public AuditJournal.Page historyPage(@Context UriInfo uri) {
         return audit.find(AuditQuery.parse(uri.getQueryParameters()));
+    }
+
+    @GET
+    @Path("/csv")
+    @RolesAllowed({"ADMIN", "USER"})
+    @Produces("application/x-ndjson")
+    public StreamingOutput exportStudents() {
+        return output -> export.write(CsvExport.Catalog.STUDENTS, output);
+    }
+
+    @GET
+    @Path("/users-csv")
+    @RolesAllowed("ADMIN")
+    @Produces("application/x-ndjson")
+    public StreamingOutput exportUsers() {
+        return output -> export.write(CsvExport.Catalog.USERS, output);
     }
 
     @POST

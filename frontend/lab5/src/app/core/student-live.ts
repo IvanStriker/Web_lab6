@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { effect, inject, Injectable, signal } from '@angular/core';
-import { firstValueFrom, timeout } from 'rxjs';
+import { firstValueFrom, Subject, timeout } from 'rxjs';
 import { ApiCache } from './api-cache';
 import { AuthStore } from './auth.store';
 import { NoticeStore } from './notice.store';
@@ -24,20 +24,6 @@ export const auditEntities = { student: 'Студент', user: 'Пользов�
 
 export type CsvEntity = 'students' | 'users';
 
-export interface TransferJob {
-  id: string;
-  kind: 'imports';
-  entity: CsvEntity;
-  allowEditing: boolean;
-  state: 'uploading' | 'running' | 'completed' | 'failed';
-  progress: number;
-  processed: number;
-  succeeded: number;
-  unchanged: number;
-  failed: number;
-  errors?: { record: number | null; message: string }[];
-}
-
 @Injectable({ providedIn: 'root' })
 export class StudentLive {
   private readonly auth = inject(AuthStore);
@@ -46,21 +32,13 @@ export class StudentLive {
   private readonly notices = inject(NoticeStore);
   private readonly seen = new Set<string>();
   readonly connected = signal(false);
+  readonly csvProgress = new Subject<{ id: string; percent: number }>();
   readonly changes = signal(0);
-  readonly transfer = signal<TransferJob | null>(null);
 
   constructor() {
     if (!injectIsBrowser()) return;
-    let owner: number | undefined;
-    effect(() => {
-      const current = this.auth.user()?.id;
-      if (current !== owner) {
-        owner = current;
-        this.transfer.set(null);
-      }
-    });
     effect(onCleanup => {
-      const token = this.auth.isAdmin() && this.auth.accessToken();
+      const token = this.auth.accessToken();
       if (!token) {
         this.seen.clear();
         return;
@@ -112,21 +90,9 @@ export class StudentLive {
             if (stopped || current !== peer || typeof data !== 'string') return;
             const message = JSON.parse(data);
             expectHeartbeat();
-            if (message.type === 'transfer') this.transfer.set(message.job);
+            if (message.type === 'csv-progress') this.csvProgress.next(message);
             if (message.type !== 'audit') return;
-            const event: AuditEvent = message.event;
-            if (this.seen.has(event.eventId)) return;
-            this.seen.add(event.eventId);
-            if (this.seen.size > 2000) this.seen.delete(this.seen.values().next().value!);
-            this.invalidate();
-            const subject = event.entity === 'user' ? 'пользователя' : 'студента';
-            const group = event.entity === 'user' ? 'пользователей' : 'студентов';
-            const target = event.entity === 'user'
-              ? event.userLogin ?? '(логин не записан)'
-              : `№${event.subjectId}`;
-            this.notices.liveEvent(event.action === 'imported'
-              ? `Импорт CSV завершён. Сохранено ${group}: ${event.batchCount}`
-              : `${auditActions[event.action]} ${subject} ${target}`);
+            this.onAudit(message.event);
           };
 
           await current.setLocalDescription(await current.createOffer());
@@ -162,8 +128,24 @@ export class StudentLive {
     });
   }
 
-  private invalidate(): void {
-    this.cache.invalidate('/api/requests');
+  private onAudit(event: AuditEvent): void {
+    if (this.seen.has(event.eventId)) return;
+    this.seen.add(event.eventId);
+    if (this.seen.size > 2000) this.seen.delete(this.seen.values().next().value!);
+    this.invalidate(event.entity);
+    const subject = event.entity === 'user' ? 'пользователя' : 'студента';
+    const group = event.entity === 'user' ? 'пользователей' : 'студентов';
+    const target = event.entity === 'user'
+      ? event.userLogin ?? '(логин не записан)'
+      : `№${event.subjectId}`;
+    this.notices.liveEvent(event.action === 'imported'
+      ? `Импорт CSV завершён. Сохранено ${group}: ${event.batchCount}`
+      : `${auditActions[event.action]} ${subject} ${target}`);
+  }
+
+  private invalidate(entity?: AuditEvent['entity']): void {
+    if (entity !== 'user') this.cache.invalidate('/api/requests');
+    if (entity !== 'student') this.cache.invalidateAfterChange('/api/users');
     this.changes.update(value => value + 1);
   }
 }
