@@ -52,23 +52,25 @@ public class AuditRelay {
     }
 
     private void relay() {
-        for (var event : audit.read(Long.MAX_VALUE, true)) {
-            var request = HttpRequest.newBuilder(URI.create(journal + "/private/student-changes"))
-                    .timeout(Duration.ofSeconds(3))
-                    .header("Authorization", "Bearer " + secret)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json.toJson(event))).build();
-            try {
-                if (client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() != 204) {
-                    return;
-                }
+        try {
+            for (var event : audit.pending()) {
+                if (!deliver(event)) return;
                 audit.acknowledge(event.sequence());
-            } catch (IOException e) {
-                return;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
             }
+        } catch (IOException e) {
+            // The event remains pending for the next scheduled attempt.
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
+    }
+
+    private boolean deliver(AuditJournal.Event event) throws IOException, InterruptedException {
+        var request = HttpRequest.newBuilder(URI.create(journal + "/private/student-changes"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Authorization", "Bearer " + secret)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.toJson(event)))
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 204;
     }
 }

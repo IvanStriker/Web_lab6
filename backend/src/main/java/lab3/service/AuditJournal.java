@@ -29,14 +29,14 @@ public class AuditJournal {
     @PersistenceContext
     EntityManager em;
 
-    public List<Event> read(long before, boolean pending) {
-        String where = pending ? "WHERE NOT delivered ORDER BY sequence"
-                : "WHERE sequence < ? ORDER BY sequence DESC";
-        var query = em.createNativeQuery(SELECT + "FROM audit_events " + where).setMaxResults(50);
-        if (!pending) {
-            query.setParameter(1, before);
-        }
-        return events(query.getResultList());
+    public List<Event> pending() {
+        var query = em.createNativeQuery(SELECT + "FROM audit_events WHERE NOT delivered ORDER BY sequence");
+        return events(query.setMaxResults(50).getResultList());
+    }
+
+    public List<Event> history(long before) {
+        var query = em.createNativeQuery(SELECT + "FROM audit_events WHERE sequence < ? ORDER BY sequence DESC");
+        return events(query.setParameter(1, before).setMaxResults(50).getResultList());
     }
 
     public Page find(AuditQuery request) {
